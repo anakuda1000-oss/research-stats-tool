@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Statio - 統計ツール</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --paper: #ffffff;
+      --ink: #172033;
+      --muted: #6d7485;
+      --line: #e5e8ef;
+      --primary: #5267df;
+      --primary-soft: #eef0ff;
+      --green: #2e9b75;
+      --amber: #c78920;
+      --red: #c94d67;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Yu Gothic UI", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+    button, textarea, input, select { font: inherit; }
+    .app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar {
+      background: #20293a;
+      color: #fff;
+      padding: 24px 18px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 24px; }
+    .brand-mark {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: #8795ff; display: grid; place-items: center;
+      font-weight: 800; font-size: 15px;
+    }
+    .brand-name { font-size: 19px; font-weight: 800; letter-spacing: .2px; }
+    .nav-label { color: #9da6b8; font-size: 11px; font-weight: 700; margin: 12px 10px 8px; letter-spacing: .08em; }
+    .nav { display: grid; gap: 4px; }
+    .nav button {
+      border: 0; border-radius: 9px; background: transparent; color: #ccd3df;
+      padding: 11px 12px; text-align: left; cursor: pointer;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .nav button:hover { background: rgba(255,255,255,.07); }
+    .nav button.active { background: #5267df; color: #fff; box-shadow: 0 5px 16px rgba(34,48,139,.25); }
+    .nav .icon { width: 22px; text-align: center; opacity: .95; }
+    .sidebar-foot { margin-top: auto; color: #929daf; font-size: 12px; padding: 12px 10px 2px; }
+    main { min-width: 0; }
+    .topbar {
+      height: 68px; background: rgba(255,255,255,.96); border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between; padding: 0 34px;
+      position: sticky; top: 0; z-index: 5;
+    }
+    .title-wrap h1 { margin: 0; font-size: 18px; }
+    .title-wrap p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .top-actions { display: flex; gap: 8px; }
+    .ghost-btn, .primary-btn {
+      border: 1px solid var(--line); background: #fff; border-radius: 8px;
+      height: 38px; padding: 0 13px; cursor: pointer; color: var(--ink); font-weight: 700;
+    }
+    .ghost-btn:hover { background: #f8f9fb; }
+    .primary-btn { border: 0; background: var(--primary); color: #fff; }
+    .primary-btn:hover { background: #465bd1; }
+    .content { max-width: 1180px; margin: 0 auto; padding: 28px 34px 48px; }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+    .step {
+      background: var(--paper); border: 1px solid var(--line); border-radius: 11px;
+      padding: 12px 14px; display: flex; align-items: center; gap: 11px;
+    }
+    .step-num {
+      width: 28px; height: 28px; border-radius: 50%; background: var(--primary-soft);
+      color: var(--primary); display: grid; place-items: center; font-size: 12px; font-weight: 800;
+    }
+    .step.done .step-num { background: #e4f4ee; color: var(--green); }
+    .step-text strong { display: block; font-size: 13px; }
+    .step-text span { color: var(--muted); font-size: 11px; }
+    .grid { display: grid; grid-template-columns: minmax(330px, 42%) minmax(0, 58%); gap: 18px; align-items: start; }
+    .card { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 2px 8px rgba(31,44,71,.025); }
+    .card-head { padding: 16px 18px 12px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+    .card-head h2 { margin: 0; font-size: 14px; }
+    .card-body { padding: 16px 18px 18px; }
+    .tabs { display: flex; gap: 4px; background: #f2f4f7; border-radius: 8px; padding: 3px; }
+    .tab { border: 0; background: transparent; color: var(--muted); border-radius: 6px; padding: 7px 10px; cursor: pointer; font-size: 12px; }
+    .tab.active { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(24,32,51,.08); }
+    .dropzone {
+      min-height: 235px; border: 2px dashed #ccd3e4; border-radius: 10px;
+      background: #fafbfe; display: grid; place-items: center; text-align: center;
+      padding: 24px; cursor: pointer; transition: .2s ease;
+    }
+    .dropzone.dragover { border-color: var(--primary); background: var(--primary-soft); }
+    .dropzone-icon {
+      width: 52px; height: 52px; border-radius: 16px; margin: 0 auto 12px;
+      background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 24px;
+    }
+    .dropzone strong { display: block; font-size: 13px; margin-bottom: 5px; }
+    .dropzone span { color: var(--muted); font-size: 11px; }
+    .file-name { margin-top: 10px; color: var(--green); font-size: 12px; font-weight: 700; }
+    textarea {
+      width: 100%; min-height: 235px; resize: vertical; border: 1px solid #dfe3ea;
+      border-radius: 8px; padding: 12px; outline: none; line-height: 1.65;
+      color: #344057; background: #fbfcfd; font-family: Consolas, "Yu Gothic UI", monospace;
+    }
+    textarea:focus, input:focus, select:focus { border-color: #8795e8; box-shadow: 0 0 0 3px rgba(82,103,223,.09); }
+    .input-meta { display: flex; justify-content: space-between; margin-top: 8px; color: var(--muted); font-size: 11px; }
+    .data-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 13px; }
+    label.field { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+    select, input {
+      width: 100%; height: 38px; border: 1px solid #dfe3ea; border-radius: 8px;
+      background: #fff; color: var(--ink); padding: 0 10px; outline: none;
+    }
+    .settings { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px; }
+    .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .run-btn { width: 100%; height: 44px; margin-top: 14px; }
+    .result-empty { min-height: 390px; display: grid; place-items: center; text-align: center; color: var(--muted); }
+    .empty-icon { width: 58px; height: 58px; border-radius: 18px; background: var(--primary-soft); color: var(--primary); margin: 0 auto 12px; display: grid; place-items: center; font-size: 24px; }
+    .result-empty strong { display: block; color: var(--ink); margin-bottom: 5px; }
+    .result { display: none; }
+    .result.visible { display: block; }
+    .status-banner {
+      border-radius: 9px; padding: 13px 14px; margin-bottom: 14px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .status-banner.significant { background: #edf7f3; border: 1px solid #cfe9de; }
+    .status-banner.not-significant { background: #f7f7fb; border: 1px solid #e4e5ec; }
+    .status-main strong { display: block; font-size: 14px; }
+    .status-main span { color: var(--muted); font-size: 12px; }
+    .p-badge { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; text-align: right; }
+    .p-badge span { display: block; color: var(--muted); font-size: 10px; }
+    .p-badge strong { font-size: 16px; }
+    .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-bottom: 14px; }
+    .metric { border: 1px solid var(--line); border-radius: 9px; padding: 11px 12px; }
+    .metric span { display: block; color: var(--muted); font-size: 10px; margin-bottom: 5px; }
+    .metric strong { font-size: 15px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: right; }
+    th { background: #f7f8fa; color: var(--muted); font-weight: 700; }
+    th:first-child, td:first-child { text-align: left; }
+    tr:last-child td { border-bottom: 0; }
+    .chart { height: 170px; border: 1px solid var(--line); border-radius: 9px; margin-top: 14px; padding: 10px; }
+    .chart svg { width: 100%; height: 100%; }
+    .disclaimer { margin-top: 12px; color: var(--muted); font-size: 10px; line-height: 1.5; }
+    .guide-card { margin-top: 18px; }
+    .guide-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .guide-section {
+      border: 1px solid var(--line); border-radius: 9px; padding: 14px;
+      background: #fbfcfe;
+    }
+    .guide-section h3 { margin: 0 0 8px; font-size: 13px; }
+    .guide-section p, .guide-section li { color: #596174; font-size: 12px; line-height: 1.75; }
+    .guide-section p { margin: 0; }
+    .guide-section ul, .guide-section ol { margin: 0; padding-left: 19px; }
+    .guide-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+    .guide-table th, .guide-table td { text-align: left; border: 1px solid var(--line); padding: 8px; }
+    .guide-table th { background: #f2f4f8; }
+    .toast {
+      position: fixed; right: 22px; bottom: 22px; background: #20293a; color: #fff;
+      border-radius: 9px; padding: 11px 14px; font-size: 12px; box-shadow: 0 10px 30px rgba(18,26,43,.18);
+      transform: translateY(80px); opacity: 0; transition: .25s ease; z-index: 20;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    [hidden] { display: none !important; }
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 76px minmax(0,1fr); }
+      .sidebar { padding: 18px 10px; }
+      .brand { justify-content: center; padding-inline: 0; }
+      .brand-name, .nav-label, .nav button span:last-child, .sidebar-foot { display: none; }
+      .nav button { justify-content: center; }
+      .grid { grid-template-columns: 1fr; }
+      .content { padding-inline: 20px; }
+    }
+    @media (max-width: 600px) {
+      .app { display: block; }
+      .sidebar { position: fixed; height: 64px; width: 100%; bottom: 0; top: auto; z-index: 10; flex-direction: row; padding: 7px 8px; }
+      .brand { display: none; }
+      .nav { width: 100%; display: grid; grid-template-columns: repeat(7,1fr); }
+      .nav button { padding: 8px 3px; }
+      .topbar { height: 60px; padding: 0 16px; }
+      .top-actions .ghost-btn { display: none; }
+      .content { padding: 18px 12px 84px; }
+      .steps { grid-template-columns: 1fr; }
+      .step:nth-child(n+2) { display: none; }
+      .data-tools, .settings-grid { grid-template-columns: 1fr; }
+      .metric-grid { grid-template-columns: repeat(2,1fr); }
+      .guide-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark">Σ</div><div class="brand-name">Statio</div></div>
+      <div class="nav-label">分析メニュー</div>
+      <nav class="nav">
+        <button class="active" data-mode="descriptive"><span class="icon">▥</span><span>記述統計</span></button>
+        <button data-mode="ttest"><span class="icon">t</span><span>t検定</span></button>
+        <button data-mode="anova"><span class="icon">A</span><span>分散分析</span></button>
+        <button data-mode="correlation"><span class="icon">↗</span><span>相関分析</span></button>
+        <button data-mode="chi"><span class="icon">χ²</span><span>カイ二乗</span></button>
+        <button data-mode="compare"><span class="icon">⇄</span><span>比較分析</span></button>
+        <button data-mode="cluster"><span class="icon">◉</span><span>クラスタ分析</span></button>
+      </nav>
+      <div class="sidebar-foot">ブラウザ内で安全に処理</div>
+    </aside>
+    <main>
+      <header class="topbar">
+        <div class="title-wrap"><h1 id="pageTitle">記述統計</h1><p id="pageSubtitle">データの特徴をすばやく確認</p></div>
+        <div class="top-actions">
+          <button class="ghost-btn" id="sampleBtn">サンプルを入力</button>
+          <button class="ghost-btn" id="clearBtn">クリア</button>
+        </div>
+      </header>
+      <div class="content">
+        <div class="steps">
+          <div class="step done"><div class="step-num">1</div><div class="step-text"><strong>データ入力</strong><span>貼り付けまたはCSV</span></div></div>
+          <div class="step"><div class="step-num">2</div><div class="step-text"><strong>条件設定</strong><span>検定や表示を選択</span></div></div>
+          <div class="step"><div class="step-num">3</div><div class="step-text"><strong>結果確認</strong><span>統計量とグラフ</span></div></div>
+        </div>
+        <div class="grid">
+          <section class="card">
+            <div class="card-head">
+              <h2>データを入力</h2>
+              <div class="tabs">
+                <button class="tab active" data-inputtab="values">数値</button>
+                <button class="tab" data-inputtab="csv">CSV</button>
+                <button class="tab" data-inputtab="file">CSV / Excel</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="textInputWrap">
+                <textarea id="dataInput" spellcheck="false" placeholder="例：&#10;12&#10;15&#10;13&#10;18&#10;16&#10;14"></textarea>
+              </div>
+              <div id="fileInputWrap" hidden>
+                <div class="dropzone" id="dropzone" role="button" tabindex="0">
+                  <div>
+                    <div class="dropzone-icon">↑</div>
+                    <strong>CSVまたはExcelファイルを選択</strong>
+                    <span>.csv / .xlsx / .xls（最大10 MB）</span>
+                    <div class="file-name" id="fileName"></div>
+                  </div>
+                </div>
+                <input id="fileInput" type="file" accept=".csv,.xlsx,.xls,text/csv" hidden>
+              </div>
+              <div class="input-meta"><span id="lineCount">0行</span><span>タブ・改行・カンマ区切り対応</span></div>
+              <div class="data-tools">
+                <label class="field">区切り<select id="delimiter"><option value="auto">自動判定</option><option value=",">カンマ</option><option value="\t">タブ</option><option value=" ">スペース</option><option value=";">セミコロン</option></select></label>
+                <label class="field">小数点<select id="decimal"><option value=".">ピリオド（.）</option><option value=",">カンマ（,）</option></select></label>
+              </div>
+              <div class="settings" id="analysisSettings"></div>
+              <button class="primary-btn run-btn" id="runBtn">分析を実行</button>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2>分析結果</h2><button class="ghost-btn" id="copyBtn" style="height:32px">結果をコピー</button></div>
+            <div class="card-body">
+              <div class="result-empty" id="emptyState">
+                <div><div class="empty-icon">Σ</div><strong>結果はまだありません</strong><span>データを入力して「分析を実行」を押してください</span></div>
+              </div>
+              <div class="result" id="result"></div>
+            </div>
+          </section>
+        </div>
+        <section class="card guide-card">
+          <div class="card-head"><h2>使い方ガイド・データの読み方</h2></div>
+          <div class="card-body" id="analysisGuide"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <div class="toast" id="toast">コピーしました</div>
+
+  <script>
+    const state = { mode: 'descriptive' };
+    const modeInfo = {
+      descriptive: ['記述統計', 'データの特徴をすばやく確認'],
+      ttest: ['t検定', '2群比較または平均値の検定'],
+      anova: ['分散分析', '3群以上の平均を比較'],
+      correlation: ['相関分析', '2変数の関係を確認'],
+      chi: ['カイ二乗検定', 'カテゴリカルデータを分析'],
+      compare: ['比較分析', '複数グループの差を一覧比較'],
+      cluster: ['クラスタ分析', '類似したデータをグループ化']
+    };
+    const sampleData = {
+      descriptive: '12\n15\n13\n18\n16\n14\n17\n19\n12\n15',
+      ttest: 'グループA,グループB\n12,15\n14,17\n13,16\n18,19\n16,18\n15,20',
+      anova: '12,18,21\n14,17,20\n13,16,19',
+      correlation: '学習時間,テスト得点\n1,52\n2,58\n3,61\n4,68\n5,72\n6,75',
+      chi: '10,20\n30,40',
+      compare: 'グループA,グループB,グループC\n12,18,21\n14,17,20\n13,16,19\n15,19,22',
+      cluster: '身長,体重\n150,52\n152,55\n155,58\n168,68\n172,72\n175,75'
+    };
+
+    const modeGuides = {
+      descriptive: {
+        overview: '記述統計は、観察されたデータ全体を単なる数字の列から、平均・ばらつき・分布・範囲を持つ形で把握するための最初の分析です。仮説検定を行う前に、外れ値や入力ミス、偏りの有無を確認する目的でも使います。',
+        suitable: 'アンケート得点、テスト得点、反応時間、身長、回答数など、連続数値として扱える一つ以上の変数を対象にします。初回調査の特徴整理、実験前後のデータ確認、論文の参加者背景・実験変数の基礎統計、リケートやCSVを受け取ったときのデータ点検に適しています。',
+        data: '基本形は、1行に1人の値、または1行に1観測値を入力します。複数列を入力した場合は、各列を別変数として統合して集計します。欠損値は空欄にし、文字・記号を混ぜないでください。',
+        steps: ['サンプルを入力するか、数値・CSV・Excelからデータを読み込みます。','区切りと小数点の形式を確認します。','必要なら信頼区間と表示桁数を選びます。','分析を実行し、平均、中央値、標準偏差、四分位、最小・最大値、ヒストグラムを確認します。'],
+        result: '平均は全体の中心、中央値は中央の観測値、標準偏差は平均からのばらつきです。標準偏差が平均に比べて大きい場合や、最小値・最大値が極端な場合は、分布や外れ値を確認してください。信頼区間は母集団平均が含まれる推定範囲の目安です。',
+        caution: '名義尺度（例：性別を1・2で符号化した値）や順序尺度には平均を安易に適用しないでください。また、平均は外れ値の影響を受けやすいため、中央値やヒストグラムと併せて確認します。',
+        format: '<table class="guide-table"><thead><tr><th>記録例</th><th>意味</th></tr></thead><tbody><tr><td>12<br>15<br>13</td><td>1列につき、3人分の単一変数</td></tr><tr><td>12,18,21<br>14,17,20</td><td>カンマ区切りの複数列。列ごとに別変数として集計</td></tr></tbody></table>'
+      },
+      ttest: {
+        overview: 't検定は、2つの平均値に統計的に意味のある差があるかを調べる検定です。代表的な例は、処理群と対照群の比較、同じ参加者の前後比較、男女2群の平均得点比較です。',
+        suitable: '対応のないt検定は別々の参加者からなる2群比較に使います。対応のあるt検定は同じ参加者の前後・左右など2回測定に使います。目的変数は概ね連続量で、各群の分布が極端に偏っていないことが望まれます。',
+        data: '対応のない検定では、列1を群A、列2を群Bとして入力します。対応のある検定では、同じ行に一人の前測定と後測定を並べます。ヘッダー行を数字として扱わないよう、見出しがある場合は値が数値の行のみを読み込むか、見出しを除いて入力してください。',
+        steps: ['データを列ごとの群データまたはペアデータに整形します。','検定方法を選びます。','有意水準を選びます。通常は5%を基準にします。','実行後、t値・自由度・平均・p値を確認します。'],
+        result: 'p値は「差がないという仮説が正しい場合に、今回程度以上の差が偶然起こる確率」の目安です。p<有意水準なら統計的に有意と判定します。平均差の大きさや効果量、信頼区間も併せて解釈することが重要です。',
+        caution: '小標本、外れ値、分布の著しい偏り、等分散性の違いがある場合は結果を慎重に扱ってください。Welch検定は等分散を仮定しないため無情報ではこちらが安全です。群間の重複データや、対応のあるデータを対応なしとして入力しないでください。',
+        format: '<table class="guide-table"><thead><tr><th>対応なし</th><th>対応あり</th></tr></thead><tbody><tr><td>群Aの値,群Bの値<br>12,15<br>14,17</td><td>前測定,後測定<br>12,15<br>14,17</td></tr></tbody></table>'
+      },
+      anova: {
+        overview: '分散分析（ANOVA）は、3群以上の平均値に全体として差があるかを調べます。たとえば、3種類の教材効果、複数の実験条件、複数地域の平均得点の比較に使います。',
+        suitable: '独立した参加者が複数の条件に割り当てられ、目的変数が連続量である一元配置の比較に適しています。反復測定がある場合、対応のある分散分析とは異なるため、このツールの結果を直接適用しないでください。',
+        data: '各列を別の群として入力し、列ごとに同じ列数でなくても構いません。空欄は欠損として扱い、各セルには数値のみを入れてください。群名を列見出しとして入れる場合は、数値パースと混同しないため行を分けて確認してください。',
+        steps: ['各群の数値を別々の列に並べます。','有意水準を選びます。','分析を実行し、F値、自由度、p値を確認します。','有意なら、どの群間に差があるか比較分析や事後検定で確認します。'],
+        result: 'p<有意水準なら、少なくとも1つの群平均が他と異なる可能性があります。「どの群が異なるか」までは示さないため、分散分析の後にペア比較が必要です。F値が大きいほど群間のばらつきが群内のばらつきに比べて大きいことを示します。',
+        caution: 'このツールは基本的な一元配置分散分析です。繰り返し測定、多因子、共変量、外れ値の除外、非正規分布、分散不等などがある場合は専門ソフトや統計家の確認が必要です。',
+        format: '<table class="guide-table"><thead><tr><th>A群</th><th>B群</th><th>C群</th></tr></thead><tbody><tr><td>12<br>14<br>13</td><td>18<br>17<br>16</td><td>21<br>20<br>19</td></tr></tbody></table>'
+      },
+      correlation: {
+        overview: '相関分析は、2つの連続変数がどの程度一緒に変動するかを表します。ピアソン相関係数rは直線的な関係の強さと方向を示します。',
+        suitable: '学習時間とテスト得点、身長と体重、ストレスとパフォーマンスなど、同じ個体について2変数を測定した研究に適しています。因果関係を証明するものではありません。',
+        data: '列1に変数X、列2に変数Yを入力し、同じ行が同じ観測対象になるようにします。欠損値の片方がある場合は、その行を削除する必要があります。',
+        steps: ['X列とY列を同じ行で揃えます。','相関係数と有意水準を確認します。','分析を実行し、r、r²、p値、散布図を確認します。','散布図で直線性や外れ値を目視確認します。'],
+        result: 'rが正なら一緒に増加、負なら片方が増えるともう片方が減少する傾向です。r²は片方の変動のうち、もう片方の直線関係で説明できる割合の目安です。rの絶度だけでなく、サンプル数と散布図を必ず併せて確認してください。',
+        caution: '相関は因果を意味しません。外れ値や曲線的関係、異質なサブグループの混在、同時測定のスケールには注意してください。順序尺度や名義尺度にはピアソン相関を使わないでください。',
+        format: '<table class="guide-table"><thead><tr><th>学習時間（X）</th><th>テスト得点（Y）</th></tr></thead><tbody><tr><td>1<br>2<br>3</td><td>52<br>58<br>61</td></tr></tbody></table>'
+      },
+      chi: {
+        overview: 'カイ二乗検定は、カテゴリカルデータの度数に偏りや関連があるかを調べます。独立性検定では行と列の変数が無関係かを、適合度検定では観測度数が理論的分布と一致するかを確認します。',
+        suitable: '性別と選択肢、地域と回答傾向、治療有無と改善有無など、観測対象をカテゴリに分類できる調査や実験に適しています。',
+        data: '分割表として各セルに人数・頻度を入力します。行が一方のカテゴリ、列がもう一方のカテゴリです。元の回答1件1行ではなく、集計済み度数である必要があります。',
+        steps: ['観測度数の分割表を作ります。','検定種別と有意水準を選びます。','分析を実行し、χ²値、自由度、p値を確認します。','期待度数が小さすぎないか確認します。'],
+        result: 'p<有意水準なら、行と列の分類に統計的な関連がある可能性があります。χ²値だけでなく、どのセルで残差が大きいか、比率やファイの関連係数などを併せて解釈する必要があります。',
+        caution: '各セルの期待度数が極端に小さい場合、カイ二乗近似が不適切になることがあります。また、度数ではなく比率やパーセンテージを直接入れないでください。個人が重複集計されていないかも確認します。',
+        format: '<table class="guide-table"><thead><tr><th></th><th>選択肢A</th><th>選択肢B</th></tr></thead><tbody><tr><td>男性</td><td>10</td><td>20</td></tr><tr><td>女性</td><td>30</td><td>40</td></tr></tbody></table>'
+      },
+      compare: {
+        overview: '比較分析は、複数のグループについて記述統計とペアごとの平均差をまとめて確認します。単一の検定と併せて、どの組に差があるかを探索的に確認する目的に使います。',
+        suitable: 'A群・B群・C群のように複数の独立グループを比較する場合に使います。アンケートの所属別比較、実験条件別の反応、地域別の得点比較などに適しています。',
+        data: '各列を一つのグループとし、各行に各群の対応する観測値を並べます。列ごとの件数が異なる場合も、空欄を含めず各列に連続して入力します。観測対象と群の対応が失われないよう注意してください。',
+        steps: ['複数列に群ごとの数値を入力します。','比較方法と多重比較補正を選びます。','分析を実行し、各群の平均・標準偏差・最小・最大値を確認します。','ペアごとの平均差、元p値、補正p値を確認します。'],
+        result: '補正p値は複数比較の結果を保守的に評価します。補正後p<.05なら有意差があると判断できます。平均差の符号は「前者の平均－後者の平均」を示します。群間差だけでなく効果の大きさも併せて報告してください。',
+        caution: '比較ペアが増えるほど誤検出リスクが上がるため、Bonferroni補正を推奨します。対応のある反復測定や因子計画、共変量を含む場合は専用分析が必要です。',
+        format: '<table class="guide-table"><thead><tr><th>群A</th><th>群B</th><th>群C</th></tr></thead><tbody><tr><td>12<br>14<br>13</td><td>18<br>17<br>16</td><td>21<br>20<br>19</td></tr></tbody></table>'
+      },
+      cluster: {
+        overview: 'クラスタ分析は、事前に正解カテゴリを与えず、類似した観測対象をまとめてグループ化する探索的分析です。K-meansは各観測を最も近いクラスター中心に割り当てます。',
+        suitable: '行動パターン、アンケート回答、顧客属性、学習者特性など、似た特徴を持つ対象を発見したい研究に適しています。類型化、セグメント探索、異なる学習者グループの発見に使います。',
+        data: '各行を一つの観測対象、各列をクラスタリングに使う変数として入力します。連続数値が望ましく、欠損値や文字列がある行は除外または補完してください。',
+        steps: ['クラスタリングに使う変数を選びます。','分析前に単位が大きく異なる変数を標準化するか決めます。','クラスター数を選びます。','実行し、クラスター中心、件数、散布図を確認します。'],
+        result: '各クラスタの中心は代表的な特徴値です。件数が極端に偏っている、クラスター同士がほぼ重なる場合は、設定を見直します。散布図は最初の2変数を使用した可視化であり、クラスター数以上の次元を完全には表現しません。',
+        caution: 'K-meansはクラスター数を事前に決める必要があり、初期中心や外れ値に影響されます。変数の単位が異なる場合は標準化を推奨します。カテゴリ変数には直接の数値コードではなく、専用手法を検討してください。',
+        format: '<table class="guide-table"><thead><tr><th>身長</th><th>体重</th></tr></thead><tbody><tr><td>150<br>168</td><td>52<br>68</td></tr></tbody></table>'
+      }
+    };
+
+    function escapeHtml(v) {
+      return String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function mean(a) { return a.reduce((x,y) => x+y, 0) / a.length; }
+    function variance(a) { if (a.length < 2) return 0; const m=mean(a); return a.reduce((s,x)=>s+(x-m)*(x-m),0)/(a.length-1); }
+    function sd(a) { return Math.sqrt(variance(a)); }
+    function median(a) { const b=[...a].sort((x,y)=>x-y), n=b.length; return n%2 ? b[(n-1)/2] : (b[n/2-1]+b[n/2])/2; }
+    function quantile(a,p) { const b=[...a].sort((x,y)=>x-y), i=(b.length-1)*p; const lo=Math.floor(i), hi=Math.ceil(i); return b[lo]*(hi-i)+b[hi]*(i-lo); }
+    function fmt(v, d=3) { return Number.isFinite(v) ? v.toFixed(d).replace(/\.?0+$/, '') : '—'; }
+    function toast(msg) {
+      const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show');
+      setTimeout(()=>el.classList.remove('show'),1600);
+    }
+
+    // Numerical helpers: Student-t and chi-square p-values
+    function logGamma(z) {
+      const cof=[676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+      if(z<0.5) return Math.log(Math.PI)-Math.log(Math.sin(Math.PI*z))-logGamma(1-z);
+      z-=1; let x=0.99999999999980993; for(let i=0;i<cof.length;i++) x+=cof[i]/(z+i+1);
+      const t=z+cof.length-0.5;
+      return 0.5*Math.log(2*Math.PI)+(z+0.5)*Math.log(t)-t+Math.log(x);
+    }
+    function betaContinued(a,b,x) {
+      const qab=a+b,qap=a+1,qam=a-1,epsilon=1e-12,max=300;
+      let c=1,d=1-qab*x/qap;if(Math.abs(d)<1e-30)d=1e-30;d=1/d;let h=d;
+      for(let m=1;m<=max;m++){
+        let m2=2*m;
+        let aa=m*(b-m)*x/((qam+m2)*(a+m2)); d=1+aa*d;if(Math.abs(d)<1e-30)d=1e-30;c=1+aa/c;if(Math.abs(c)<1e-30)c=1e-30;d=1/d;h*=d*c;
+        aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));d=1+aa*d;if(Math.abs(d)<1e-30)d=1e-30;c=1+aa/c;if(Math.abs(c)<1e-30)c=1e-30;d=1/d;let del=d*c;h*=del;if(Math.abs(del-1)<epsilon)break;
+      }
+      return h;
+    }
+    function regularizedBeta(x,a,b) {
+      if(x<=0)return 0;if(x>=1)return 1;
+      const bt=Math.exp(logGamma(a+b)-logGamma(a)-logGamma(b)+a*Math.log(x)+b*Math.log(1-x));
+      return x<(a+1)/(a+b+2)?bt*betaContinued(a,b,x)/a:1-bt*betaContinued(b,a,1-x)/b;
+    }
+    function studentTCdf(t,df) {
+      if(t===0)return .5;
+      const x=df/(df+t*t);
+      const ib=0.5*regularizedBeta(x,df/2,.5);
+      return t>0?1-ib:ib;
+    }
+    function studentTP(t,df){ return 2*(1-studentTCdf(Math.abs(t),df)); }
+    function chiSquareP(x,df) {
+      if(x<=0)return 1;
+      if(df%2===1) return 2*(1-normalCdf(Math.sqrt(x)));
+      return Math.exp(-x/2)*sumSeries(x/2,df/2);
+    }
+    function sumSeries(x,k) {
+      let sum=0,term=1;
+      for(let i=0;i<k;i++){ if(i>0) term*=x/i; sum+=term; }
+      return sum;
+    }
+    function normalCdf(x) {
+      const sign=x<0?-1:1; x=Math.abs(x)/Math.sqrt(2);
+      const t=1/(1+.3275911*x), a=[.254829592,-.284496736,1.421413741,-1.453152027,1.061405429];
+      const erf=1-((((a[3]*t+a[2])*t+a[1])*t+a[0])*t+a[4])*Math.exp(-x*x)*t;
+      return sign<0?.5*(1-erf):.5*(1+erf);
+    }
+
+    function parseData() {
+      let text=document.getElementById('dataInput').value.trim();
+      if(!text)return {rows:[]};
+      const delimiter=document.getElementById('delimiter').value;
+      let sep=delimiter==='auto'?(text.includes('\t')?' \t':text.includes(',')?',':text.includes(';')?';':' '):delimiter.replace('\\t','\t');
+      if(sep===' \t') sep='\t';
+      const lines=text.split(/\r?\n/).filter(l=>l.trim());
+      const rows=lines.map(line=>line.split(sep).map(v=>v.trim()).filter(v=>v!==''));
+      return {rows, text};
+    }
+    function numericRows() {
+      const {rows}=parseData();
+      const first=rows[0]||[];
+      const cols=Math.max(0,...rows.map(r=>r.length));
+      const out=[];
+      for(let c=0;c<cols;c++){
+        const col=[];
+        for(let r=0;r<rows.length;r++){
+          let v=(rows[r][c]||'').replace(/,/g,'.').replace(/[^\d.+-eE]/g,'');
+          if(v!==''&&Number.isFinite(Number(v)))col.push(Number(v));
+        }
+        out.push(col);
+      }
+      return out;
+    }
+    function renderSettings() {
+      const el=document.getElementById('analysisSettings');
+      if(state.mode==='descriptive'){
+        el.innerHTML='<div class="settings-grid"><label class="field">信頼区間<select id="ci"><option value="95">95%</option><option value="99">99%</option><option value="90">90%</option></select></label><label class="field">表示桁数<select id="digits"><option value="3">3桁</option><option value="2">2桁</option><option value="4">4桁</option></select></label></div>';
+      }else if(state.mode==='ttest'){
+        el.innerHTML='<div class="settings-grid"><label class="field">検定方法<select id="ttype"><option value="welch">対応のないt検定（Welch）</option><option value="pooled">対応のないt検定（等分散）</option><option value="paired">対応のあるt検定</option></select></label><label class="field">有意水準<select id="alpha"><option value=".05">5%</option><option value=".01">1%</option><option value=".10">10%</option></select></label></div>';
+      }else if(state.mode==='anova'){
+        el.innerHTML='<div class="settings-grid"><label class="field">有意水準<select id="alpha"><option value=".05">5%</option><option value=".01">1%</option><option value=".10">10%</option></select></label><label class="field">入力形式<select id="anovaFormat"><option value="rows">行ごと（各列が群）</option><option value="pairs">CSVの見出し＋列</option></select></label></div>';
+      }else if(state.mode==='correlation'){
+        el.innerHTML='<div class="settings-grid"><label class="field">相関係数<select id="corType"><option value="pearson">ピアソン相関</option></select></label><label class="field">有意水準<select id="alpha"><option value=".05">5%</option><option value=".01">1%</option></select></label></div>';
+      }else if(state.mode==='compare'){
+        el.innerHTML='<div class="settings-grid"><label class="field">比較方法<select id="compareType"><option value="welch">ペアごとのWelchのt検定</option></select></label><label class="field">多重比較補正<select id="correction"><option value="bonferroni">Bonferroni補正</option><option value="none">補正なし</option></select></label></div>';
+      }else if(state.mode==='cluster'){
+        el.innerHTML='<div class="settings-grid"><label class="field">クラスター数<select id="clusterK"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label><label class="field">標準化<select id="standardize"><option value="yes">変数を標準化する</option><option value="no">標準化しない</option></select></label></div>';
+      }else{
+        el.innerHTML='<div class="settings-grid"><label class="field">検定<select id="chiType"><option value="independence">独立性の検定</option><option value="gof">適合度検定（各セル期待度数を等分）</option></select></label><label class="field">有意水準<select id="alpha"><option value=".05">5%</option><option value=".01">1%</option></select></label></div>';
+      }
+    }
+    function renderGuide(mode) {
+      const guide=modeGuides[mode];
+      const el=document.getElementById('analysisGuide');
+      if(!guide||!el)return;
+      el.innerHTML=`
+        <div class="guide-grid">
+          <section class="guide-section"><h3>この分析は何をするものか</h3><p>${guide.overview}</p></section>
+          <section class="guide-section"><h3>どの研究に適しているか</h3><p>${guide.suitable}</p></section>
+          <section class="guide-section"><h3>データの読み方・入れ方</h3><p>${guide.data}</p><div style="margin-top:10px">${guide.format}</div></section>
+          <section class="guide-section"><h3>丁寧な操作手順</h3><ol>${guide.steps.map(v=>`<li>${v}</li>`).join('')}</ol></section>
+          <section class="guide-section"><h3>結果の読み方</h3><p>${guide.result}</p></section>
+          <section class="guide-section"><h3>注意点・このツールで確認できないこと</h3><p>${guide.caution}</p></section>
+        </div>`;
+    }
+    function setMode(mode) {
+      state.mode=mode;
+      document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
+      document.getElementById('pageTitle').textContent=modeInfo[mode][0];
+      document.getElementById('pageSubtitle').textContent=modeInfo[mode][1];
+      renderSettings();
+      renderGuide(mode);
+      document.getElementById('emptyState').hidden=false;
+      document.getElementById('result').classList.remove('visible');
+    }
+    function showResult(html, significantText, p, alpha) {
+      document.getElementById('emptyState').hidden=true;
+      const result=document.getElementById('result');
+      result.innerHTML=html; result.classList.add('visible');
+      if(p!==undefined){
+        const banner=result.querySelector('.status-banner');
+        if(banner)banner.classList.add(p<alpha?'significant':'not-significant');
+      }
+    }
+
+    function histogramSvg(a) {
+      const n=10,bins=Array(n).fill(0),min=Math.min(...a),max=Math.max(...a),range=max-min||1;
+      a.forEach(v=>{let i=Math.min(n-1,Math.floor((v-min)/range*n));bins[i]++;});
+      const maxBin=Math.max(...bins),w=520,h=145,pad=18,bw=(w-pad*2)/n;
+      let bars=bins.map((b,i)=>{const bh=b/maxBin*(h-35);return `<rect x="${pad+i*bw+3}" y="${h-24-bh}" width="${Math.max(2,bw-6)}" height="${bh}" rx="3" fill="#8795df"/>`;}).join('');
+      return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="ヒストグラム"><line x1="${pad}" y1="${h-24}" x2="${w-pad}" y2="${h-24}" stroke="#dfe3ea"/>${bars}<text x="${pad}" y="${h-7}" font-size="10" fill="#6d7485">${fmt(min,1)}</text><text x="${w-pad-30}" y="${h-7}" font-size="10" fill="#6d7485">${fmt(max,1)}</text></svg>`;
+    }
+
+    function runDescriptive() {
+      const cols=numericRows(); const a=cols.flat().filter(Number.isFinite);
+      if(a.length<1)throw new Error('数値データを入力してください');
+      const m=mean(a),s=sd(a),ci=parseFloat(document.getElementById('ci').value),d=parseInt(document.getElementById('digits').value);
+      const z={90:1.645,95:1.96,99:2.576}[ci],se=s/Math.sqrt(a.length),lo=m-z*se,hi=m+z*se;
+      const html=`
+        <div class="status-banner"><div class="status-main"><strong>記述統計の結果</strong><span>N=${a.length}、欠損値なし</span></div><div class="p-badge"><span>${ci}%信頼区間</span><strong>${fmt(lo,d)}–${fmt(hi,d)}</strong></div></div>
+        <div class="metric-grid">
+          <div class="metric"><span>平均値</span><strong>${fmt(m,d)}</strong></div><div class="metric"><span>標準偏差</span><strong>${fmt(s,d)}</strong></div>
+          <div class="metric"><span>標準誤差</span><strong>${fmt(se,d)}</strong></div><div class="metric"><span>中央値</span><strong>${fmt(median(a),d)}</strong></div>
+          <div class="metric"><span>最小値</span><strong>${fmt(Math.min(...a),d)}</strong></div><div class="metric"><span>最大値</span><strong>${fmt(Math.max(...a),d)}</strong></div>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>統計量</th><th>値</th><th>統計量</th><th>値</th></tr></thead><tbody><tr><td>第1四分位</td><td>${fmt(quantile(a,.25),d)}</td><td>第3四分位</td><td>${fmt(quantile(a,.75),d)}</td></tr><tr><td>分散</td><td>${fmt(variance(a),d)}</td><td>範囲</td><td>${fmt(Math.max(...a)-Math.min(...a),d)}</td></tr></tbody></table></div>
+        <div class="chart">${histogramSvg(a)}</div>`;
+      showResult(html);
+    }
+    function runTTest() {
+      const cols=numericRows();
+      if(cols.length<2)throw new Error('2列のデータを入力してください（A列、B列）');
+      const a=cols[0],b=cols[1]; if(a.length<2||b.length<2)throw new Error('各群に2件以上の数値が必要です');
+      const type=document.getElementById('ttype').value,alpha=parseFloat(document.getElementById('alpha').value);
+      let t,df,label;
+      if(type==='paired'){
+        if(a.length!==b.length)throw new Error('対応のあるt検定では2列の件数を揃えてください');
+        const d=a.map((v,i)=>v-b[i]);const md=mean(d),sdD=sd(d); t=md/(sdD/Math.sqrt(d.length));df=d.length-1;label='対応のあるt検定';
+      }else{
+        const m1=mean(a),m2=mean(b),v1=variance(a),v2=variance(b);
+        if(type==='welch'){const se2=v1/a.length+v2/b.length;t=(m1-m2)/Math.sqrt(se2);df=(se2*se2)/((v1/a.length)**2/(a.length-1)+(v2/b.length)**2/(b.length-1));label='Welchのt検定';
+        }else{const sp=((a.length-1)*v1+(b.length-1)*v2)/(a.length+b.length-2);t=(m1-m2)/Math.sqrt(sp*(1/a.length+1/b.length));df=a.length+b.length-2;label='スチューデントのt検定';}
+      }
+      const p=studentTP(t,df);
+      const html=`
+        <div class="status-banner"><div class="status-main"><strong>${p<alpha?'有意差があります':'有意差は認められません'}</strong><span>${label}（有意水準 ${alpha*100}%）</span></div><div class="p-badge"><span>p値</span><strong>${fmt(p,4)}</strong></div></div>
+        <div class="metric-grid"><div class="metric"><span>t値</span><strong>${fmt(t)}</strong></div><div class="metric"><span>自由度</span><strong>${fmt(df,1)}</strong></div><div class="metric"><span>群1の平均</span><strong>${fmt(mean(a))}</strong></div><div class="metric"><span>群2の平均</span><strong>${fmt(mean(b))}</strong></div><div class="metric"><span>群1 N</span><strong>${a.length}</strong></div><div class="metric"><span>群2 N</span><strong>${b.length}</strong></div></div>
+        <div class="table-wrap"><table><thead><tr><th>項目</th><th>N</th><th>平均</th><th>標準偏差</th></tr></thead><tbody><tr><td>第1群</td><td>${a.length}</td><td>${fmt(mean(a))}</td><td>${fmt(sd(a))}</td></tr><tr><td>第2群</td><td>${b.length}</td><td>${fmt(mean(b))}</td><td>${fmt(sd(b))}</td></tr></tbody></table></div>`;
+      showResult(html,undefined,p,alpha);
+    }
+    function runCorrelation() {
+      const cols=numericRows(); if(cols.length<2)throw new Error('2列のデータ（X、Y）を入力してください');
+      const x=cols[0],y=cols[1],n=Math.min(x.length,y.length),xx=x.slice(0,n),yy=y.slice(0,n);
+      if(n<3)throw new Error('相関分析には3件以上のペアが必要です');
+      const mx=mean(xx),my=mean(yy),num=xx.reduce((s,v,i)=>s+(v-mx)*(yy[i]-my),0),den=Math.sqrt(xx.reduce((s,v)=>s+(v-mx)**2,0)*yy.reduce((s,v)=>s+(v-my)**2,0));
+      const r=num/den,t=r*Math.sqrt((n-2)/(1-r*r)),df=n-2,p=studentTP(t,df),alpha=parseFloat(document.getElementById('alpha').value);
+      const pts=xx.map((v,i)=>{const minx=Math.min(...xx),maxx=Math.max(...xx),miny=Math.min(...yy),maxy=Math.max(...yy);return [40+(v-minx)/(maxx-minx||1)*440,145-(yy[i]-miny)/(maxy-miny||1)*120];});
+      const chart=`<svg viewBox="0 0 520 155"><line x1="40" y1="145" x2="480" y2="145" stroke="#dfe3ea"/><line x1="40" y1="25" x2="40" y2="145" stroke="#dfe3ea"/>${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="#5267df" opacity=".8"/>`).join('')}</svg>`;
+      const html=`<div class="status-banner"><div class="status-main"><strong>${p<alpha?'有意な相関があります':'有意な相関は認められません'}</strong><span>ピアソン相関（有意水準 ${alpha*100}%）</span></div><div class="p-badge"><span>p値</span><strong>${fmt(p,4)}</strong></div></div>
+        <div class="metric-grid"><div class="metric"><span>相関係数 r</span><strong>${fmt(r,3)}</strong></div><div class="metric"><span>決定係数 r²</span><strong>${fmt(r*r,3)}</strong></div><div class="metric"><span>サンプル数</span><strong>${n}</strong></div></div><div class="chart">${chart}</div>`;
+      showResult(html,undefined,p,alpha);
+    }
+    function runChi() {
+      const cols=numericRows(); if(cols.length<2)throw new Error('分割表として数値を行・列で入力してください');
+      const table=numericRows(),rows=[],maxRows=parseData().rows.length;
+      for(let r=0;r<maxRows;r++){const row=[];for(let c=0;c<cols.length;c++)if(table[c][r]!==undefined)row.push(table[c][r]);if(row.length)rows.push(row);}
+      let stat=0,df,expectedText='';
+      if(rows.length>=2 && rows.every(r=>r.length===cols.length)){
+        const rs=rows.map(r=>r.reduce((s,v)=>s+v,0)),cs=cols.map(c=>c.reduce((s,v)=>s+v,0)),total=rs.reduce((s,v)=>s+v,0);
+        df=(rows.length-1)*(cols.length-1);
+        rows.forEach((row,i)=>row.forEach((v,j)=>{const e=rs[i]*cs[j]/total;stat+=(v-e)**2/e;}));
+        expectedText=`セル数 ${rows.length*cols.length}、自由度 ${df}`;
+      }else throw new Error('行列の形を揃えて入力してください');
+      const p=chiSquareP(stat,df),alpha=parseFloat(document.getElementById('alpha').value);
+      const html=`<div class="status-banner"><div class="status-main"><strong>${p<alpha?'関連があります':'有意な関連は認められません'}</strong><span>カイ二乗検定（有意水準 ${alpha*100}%）</span></div><div class="p-badge"><span>p値</span><strong>${fmt(p,4)}</strong></div></div>
+        <div class="metric-grid"><div class="metric"><span>χ²値</span><strong>${fmt(stat)}</strong></div><div class="metric"><span>自由度</span><strong>${df}</strong></div><div class="metric"><span>標本数</span><strong>${rows.flat().reduce((s,v)=>s+v,0)}</strong></div></div>
+        <div class="table-wrap"><table><thead><tr><th>観測度数</th>${cols.map((_,i)=>`<th>列${i+1}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>`<tr><td>行${i+1}</td>${r.map(v=>`<td>${fmt(v,1)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="disclaimer">${expectedText}</p>`;
+      showResult(html,undefined,p,alpha);
+    }
+    function runAnova() {
+      const cols=numericRows(); if(cols.length<3)throw new Error('分散分析には3群以上の列を入力してください');
+      const groups=cols.filter(c=>c.length>=2),k=groups.length,N=groups.reduce((s,c)=>s+c.length,0);
+      const gm=groups.flat().reduce((s,v)=>s+v,0)/N;
+      const ssb=groups.reduce((s,c)=>s+c.length*(mean(c)-gm)**2,0),ssw=groups.reduce((s,c)=>s+c.reduce((a,v)=>a+(v-mean(c))**2,0),0);
+      const dfb=k-1,dfw=N-k,msb=ssb/dfb,msw=ssw/dfw,F=msb/msw;
+      // Approximate ANOVA p-value via chi-square/F beta transformation
+      const z=dfw/(dfw+dfb*F);
+      const p=regularizedBeta(z,dfw/2,dfb/2),alpha=parseFloat(document.getElementById('alpha').value);
+      const html=`<div class="status-banner"><div class="status-main"><strong>${p<alpha?'群間に有意差があります':'群間に有意差は認められません'}</strong><span>一元配置分散分析（有意水準 ${alpha*100}%）</span></div><div class="p-badge"><span>p値</span><strong>${fmt(p,4)}</strong></div></div>
+        <div class="metric-grid"><div class="metric"><span>F値</span><strong>${fmt(F)}</strong></div><div class="metric"><span>自由度</span><strong>${dfb}, ${dfw}</strong></div><div class="metric"><span>総サンプル数</span><strong>${N}</strong></div></div>
+        <div class="table-wrap"><table><thead><tr><th>分散源</th><th>平方和</th><th>自由度</th><th>平均平方</th><th>F</th></tr></thead><tbody><tr><td>群間</td><td>${fmt(ssb)}</td><td>${dfb}</td><td>${fmt(msb)}</td><td>${fmt(F)}</td></tr><tr><td>群内（残差）</td><td>${fmt(ssw)}</td><td>${dfw}</td><td>${fmt(msw)}</td><td>—</td></tr></tbody></table></div>`;
+      showResult(html,undefined,p,alpha);
+    }
+    function welchP(a,b) {
+      const v1=variance(a),v2=variance(b),m1=mean(a),m2=mean(b);
+      const se1=v1/a.length,se2=v2/b.length,se=Math.sqrt(se1+se2);
+      if(se===0)return m1===m2?1:0;
+      const t=(m1-m2)/se;
+      const df=(se1+se2)**2/(se1**2/(a.length-1)+se2**2/(b.length-1));
+      return studentTP(t,df);
+    }
+    function runCompare() {
+      const cols=numericRows();
+      if(cols.length<2)throw new Error('比較するには2つ以上の列を入力してください');
+      const groups=cols.filter(c=>c.length>=2);
+      if(groups.length<2)throw new Error('各列に2件以上の数値が必要です');
+      const correction=document.getElementById('correction').value;
+      const pairCount=groups.length*(groups.length-1)/2;
+      const summary=groups.map((g,i)=>`<tr><td>群${i+1}</td><td>${g.length}</td><td>${fmt(mean(g))}</td><td>${fmt(sd(g))}</td><td>${fmt(Math.min(...g))}</td><td>${fmt(Math.max(...g))}</td></tr>`).join('');
+      let pairs='';
+      for(let i=0;i<groups.length;i++){
+        for(let j=i+1;j<groups.length;j++){
+          let p=welchP(groups[i],groups[j]);
+          const corrected=correction==='bonferroni'?Math.min(1,p*pairCount):p;
+          pairs+=`<tr><td>群${i+1} vs 群${j+1}</td><td>${fmt(mean(groups[i])-mean(groups[j]))}</td><td>${fmt(p,4)}</td><td>${fmt(corrected,4)}</td><td>${corrected<.05?'有意':'有意差なし'}</td></tr>`;
+        }
+      }
+      const html=`
+        <div class="status-banner"><div class="status-main"><strong>比較分析の結果</strong><span>${groups.length}群、ペアごとのWelchのt検定</span></div><div class="p-badge"><span>補正方法</span><strong>${correction==='bonferroni'?'Bonferroni':'なし'}</strong></div></div>
+        <div class="table-wrap"><table><thead><tr><th>群</th><th>N</th><th>平均</th><th>標準偏差</th><th>最小</th><th>最大</th></tr></thead><tbody>${summary}</tbody></table></div>
+        <div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>比較</th><th>平均差</th><th>元p値</th><th>補正p値</th><th>判定</th></tr></thead><tbody>${pairs}</tbody></table></div>`;
+      showResult(html);
+    }
+    function kmeans(rows,k) {
+      const data=rows.map(r=>r.slice());
+      const n=data.length;
+      k=Math.min(k,n);
+      const first=[...data].sort((a,b)=>a[0]-b[0])[0];
+      const centroids=[first.slice()];
+      while(centroids.length<k){
+        let farthest=null,best=-1;
+        data.forEach(row=>{
+          const nearest=Math.min(...centroids.map(c=>row.reduce((s,v,i)=>s+(v-c[i])**2,0)));
+          if(nearest>best){best=nearest;farthest=row;}
+        });
+        if(farthest)centroids.push(farthest.slice());
+      }
+      let labels=Array(n).fill(0);
+      for(let iter=0;iter<100;iter++){
+        const nextLabels=data.map(row=>{
+          let best=Infinity,label=0;
+          centroids.forEach((c,i)=>{
+            const d=row.reduce((s,v,j)=>s+(v-c[j])**2,0);
+            if(d<best){best=d;label=i;}
+          });
+          return label;
+        });
+        const next=data[0].map(()=>0);
+        const dims=data[0].length;
+        const counts=Array(k).fill(0);
+        const sums=Array.from({length:k},()=>Array(dims).fill(0));
+        data.forEach((row,i)=>{counts[nextLabels[i]]++;row.forEach((v,j)=>sums[nextLabels[i]][j]+=v);});
+        counts.forEach((count,i)=>{
+          if(count)for(let j=0;j<dims;j++)centroids[i][j]=sums[i][j]/count;
+        });
+        if(nextLabels.every((v,i)=>v===labels[i])){labels=nextLabels;break;}
+        labels=nextLabels;
+      }
+      let inertia=0;
+      data.forEach((row,i)=>{inertia+=row.reduce((s,v,j)=>s+(v-centroids[labels[i]][j])**2,0);});
+      return {labels,centroids,inertia};
+    }
+    function runCluster() {
+      const cols=numericRows();
+      if(cols.length<2)throw new Error('クラスタ分析には少なくとも2変数が必要です');
+      const k=parseInt(document.getElementById('clusterK').value);
+      const standardize=document.getElementById('standardize').value==='yes';
+      const maxRows=Math.max(...cols.map(c=>c.length));
+      const raw=Array.from({length:maxRows},(_,i)=>cols.map(c=>c[i]).filter(v=>Number.isFinite(v)));
+      const rows=raw.filter(r=>r.length===cols.length);
+      if(rows.length<k)throw new Error(`少なくとも${k}件のデータが必要です`);
+      const means=cols.map((c,i)=>mean(rows.map(r=>r[i])));
+      const sds=cols.map((c,i)=>sd(rows.map(r=>r[i])));
+      const data=standardize?rows.map(r=>r.map((v,i)=>sds[i]? (v-means[i])/sds[i]:0)):rows;
+      const result=kmeans(data,k);
+      const counts=Array(k).fill(0);result.labels.forEach(v=>counts[v]++);
+      const centers=result.centroids.map(c=>standardize?c.map((v,i)=>means[i]+v*sds[i]):c);
+      const palette=['#5267df','#2e9b75','#c78920','#c94d67','#8067d8','#39a0b0'];
+      const minx=Math.min(...rows.map(r=>r[0])),maxx=Math.max(...rows.map(r=>r[0]));
+      const miny=Math.min(...rows.map(r=>r[1])),maxy=Math.max(...rows.map(r=>r[1]));
+      const sx=v=>40+(v-minx)/(maxx-minx||1)*440;
+      const sy=v=>145-(v-miny)/(maxy-miny||1)*120;
+      const points=rows.map((r,i)=>`<circle cx="${sx(r[0])}" cy="${sy(r[1])}" r="5" fill="${palette[result.labels[i]%palette.length]}" opacity=".82"/>`).join('');
+      const centerPoints=centers.map((c,i)=>`<circle cx="${sx(c[0])}" cy="${sy(c[1])}" r="8" fill="#fff" stroke="${palette[i%palette.length]}" stroke-width="3"/>`).join('');
+      const clusterRows=result.centroids.map((c,i)=>`<tr><td><span style="color:${palette[i%palette.length]};font-weight:800">●</span> クラスタ${i+1}</td><td>${counts[i]}</td><td>${fmt(centers[i][0])}</td><td>${fmt(centers[i][1])}</td></tr>`).join('');
+      const html=`
+        <div class="status-banner"><div class="status-main"><strong>K-meansクラスタ分析</strong><span>${k}クラスター、${rows.length}件のデータ</span></div><div class="p-badge"><span>クラスター内誤差</span><strong>${fmt(result.inertia)}</strong></div></div>
+        <div class="metric-grid"><div class="metric"><span>クラスター数</span><strong>${k}</strong></div><div class="metric"><span>使用変数数</span><strong>${cols.length}</strong></div><div class="metric"><span>標準化</span><strong>${standardize?'あり':'なし'}</strong></div></div>
+        <div class="table-wrap"><table><thead><tr><th>クラスタ</th><th>件数</th><th>中心1（元尺度）</th><th>中心2（元尺度）</th></tr></thead><tbody>${clusterRows}</tbody></table></div>
+        <div class="chart"><svg viewBox="0 0 520 155"><line x1="40" y1="145" x2="480" y2="145" stroke="#dfe3ea"/><line x1="40" y1="25" x2="40" y2="145" stroke="#dfe3ea"/>${points}${centerPoints}</svg></div>`;
+      showResult(html);
+    }
+    function run() {
+      try {
+        if(state.mode==='descriptive')runDescriptive();
+        if(state.mode==='ttest')runTTest();
+        if(state.mode==='anova')runAnova();
+        if(state.mode==='correlation')runCorrelation();
+        if(state.mode==='chi')runChi();
+        if(state.mode==='compare')runCompare();
+        if(state.mode==='cluster')runCluster();
+        document.querySelectorAll('.step')[1].classList.add('done');
+        document.querySelectorAll('.step')[2].classList.add('done');
+      } catch(e) { toast(e.message); }
+    }
+
+    document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+    document.getElementById('runBtn').addEventListener('click',run);
+    document.getElementById('sampleBtn').addEventListener('click',()=>{document.getElementById('dataInput').value=sampleData[state.mode];updateCount();});
+    document.getElementById('clearBtn').addEventListener('click',()=>{document.getElementById('dataInput').value='';updateCount();document.getElementById('emptyState').hidden=false;document.getElementById('result').classList.remove('visible');});
+    document.getElementById('copyBtn').addEventListener('click',()=>{
+      const text=document.getElementById('result').innerText.trim();if(!text)return toast('コピーする結果がありません');
+      navigator.clipboard?.writeText(text).then(()=>toast('結果をコピーしました')).catch(()=>toast('コピーできませんでした'));
+    });
+    document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
+      document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===t));
+      const fileMode=t.dataset.inputtab==='file';
+      document.getElementById('textInputWrap').hidden=fileMode;
+      document.getElementById('fileInputWrap').hidden=!fileMode;
+    }));
+
+    function csvToText(text) {
+      const delimiter=document.getElementById('delimiter').value==='auto'
+        ?(text.includes('	')?' 	':text.includes(',')?',':text.includes(';')?';':' ')
+        :document.getElementById('delimiter').value;
+      const sep=delimiter===' 	'?'	':delimiter;
+      const rows=[];
+      let row=[],field='',quoted=false;
+      for(let i=0;i<text.length;i++){
+        const c=text[i];
+        if(c==='"'){
+          if(quoted&&text[i+1]==='"'){field+='"';i++;}else quoted=!quoted;
+        }else if(!quoted&&c===sep){row.push(field.trim());field='';}
+        else if(!quoted&&(c=='\n'||c=='\r')){
+          if(c=='\r'&&text[i+1]=='\n')i++;
+          row.push(field.trim());rows.push(row);row=[];field='';
+        }else field+=c;
+      }
+      if(field!==''||row.length){row.push(field.trim());rows.push(row);}
+      return rows.map(r=>r.join('\t')).join('\n');
+    }
+    async function handleFile(file) {
+      if(!file)return;
+      if(file.size>10*1024*1024){toast('10 MB以下のファイルを選択してください');return;}
+      document.getElementById('fileName').textContent='読み込み中: '+file.name;
+      try{
+        const ext=file.name.split('.').pop().toLowerCase();
+        let text='';
+        if(ext==='xlsx'||ext==='xls'){
+          if(!window.XLSX)throw new Error('Excel読み込みライブラリを読み込めません');
+          const buffer=await file.arrayBuffer();
+          const workbook=XLSX.read(buffer,{type:'array'});
+          text=XLSX.utils.sheet_to_csv(workbook.Sheets[workbook.SheetNames[0]],{FS:'\t',RS:'\n'});
+        }else{
+          text=csvToText(await file.text());
+        }
+        document.getElementById('dataInput').value=text;
+        document.getElementById('delimiter').value='\\t';
+        document.getElementById('fileName').textContent=file.name+' を読み込みました';
+        updateCount();
+        toast(file.name+' を読み込みました');
+      }catch(e){document.getElementById('fileName').textContent='読み込みに失敗しました';toast(e.message);}
+    }
+    const dropzone=document.getElementById('dropzone');
+    const fileInput=document.getElementById('fileInput');
+    dropzone.addEventListener('click',()=>fileInput.click());
+    dropzone.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')fileInput.click();});
+    fileInput.addEventListener('change',()=>handleFile(fileInput.files[0]));
+    ['dragenter','dragover'].forEach(type=>dropzone.addEventListener(type,e=>{e.preventDefault();dropzone.classList.add('dragover');}));
+    ['dragleave','drop'].forEach(type=>dropzone.addEventListener(type,e=>{e.preventDefault();dropzone.classList.remove('dragover');}));
+    dropzone.addEventListener('drop',e=>handleFile(e.dataTransfer.files[0]));
+    function updateCount(){const n=document.getElementById('dataInput').value.trim()?document.getElementById('dataInput').value.trim().split(/\r?\n/).filter(x=>x.trim()).length:0;document.getElementById('lineCount').textContent=n+'行';}
+    document.getElementById('dataInput').addEventListener('input',updateCount);
+    renderSettings();
+    renderGuide(state.mode);
+  </script>
+</body>
+</html>
